@@ -892,7 +892,9 @@ bool ConfidenceCalculator::shouldTrackParameter(const Key &key, const Val &value
         return !m_params.learnPermanently; // If learnPermanently is true, we don't track confident values
     }
     if (!m_params.learnPermanently && m_confident_sets.find(key) != m_confident_sets.end()) {
-        m_indicator_tracking_keys.insert(key); // Ensure the key is in the tracking list
+        if (m_indicator_tracking_keys.size() < MAX_TRACKING_KEYS) {
+            m_indicator_tracking_keys.insert(key);
+        }
         return true;
     }
 
@@ -903,8 +905,12 @@ bool ConfidenceCalculator::shouldTrackParameter(const Key &key, const Val &value
     }
 
     if (!keyInTrackingList) {
-        // If tracking list is full, do not track this key
-        m_indicator_tracking_keys.insert(key); // Ensure the key is in the tracking list
+        if (m_indicator_tracking_keys.size() >= MAX_TRACKING_KEYS) {
+            dbgDebug(D_WAAP_CONFIDENCE_CALCULATOR) << "Owner: " << m_owner <<
+                " - MAX_TRACKING_KEYS cap reached; dropping key: " << key;
+            return false;
+        }
+        m_indicator_tracking_keys.insert(key);
         dbgDebug(D_WAAP_CONFIDENCE_CALCULATOR) << "Owner: " << m_owner <<
             " - tracking key: " << key << ", value: " << value;
     }
@@ -1299,7 +1305,9 @@ void ConfidenceCalculator::extractLowConfidenceKeys(const ConfidenceLevels& conf
         const auto& valueConfidenceMap = keyEntry.second;
 
         if (!m_params.learnPermanently) {
-            m_indicator_tracking_keys.insert(key); // Ensure the key is in the tracking list
+            if (m_indicator_tracking_keys.size() < MAX_TRACKING_KEYS) {
+                m_indicator_tracking_keys.insert(key);
+            }
             continue;
         }
 
@@ -1313,7 +1321,7 @@ void ConfidenceCalculator::extractLowConfidenceKeys(const ConfidenceLevels& conf
         }
 
         // If key has low confidence values, add it to tracking keys
-        if (hasLowConfidence) {
+        if (hasLowConfidence && m_indicator_tracking_keys.size() < MAX_TRACKING_KEYS) {
             auto result = m_indicator_tracking_keys.insert(key);
             if (result.second) { // Key was newly inserted
                 keys_added++;
