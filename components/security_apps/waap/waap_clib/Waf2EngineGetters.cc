@@ -604,6 +604,11 @@ bool Waf2Transaction::checkIsHeaderOverrideScanRequired()
 
 const std::string Waf2Transaction::getCurrentWebUserResponse() {
     dbgFlow(D_WAAP);
+    // INXT-56606: m_siteConfig can be NULL (e.g. headerless HTTP/1.0 request with no site config); fail safe.
+    if (!m_siteConfig) {
+        dbgTrace(D_WAAP) << "No site config, can't set web user response";
+        return "";
+    }
     m_waapDecision.orderDecisions();
     DecisionType practiceType = m_waapDecision.getHighestPriorityDecisionToLog();
 
